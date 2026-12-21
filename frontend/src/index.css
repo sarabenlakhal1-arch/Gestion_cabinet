@@ -1,0 +1,23 @@
+@import "tailwindcss";
+@import url('https://fonts.googleapis.com/');
+@theme {
+
+  
+  --color-cabinet-darkest: #0B1329;
+  --color-cabinet-deepBlue: #112B48;
+  --color-cabinet-cobalt: #1E6091;
+  --color-cabinet-redVibrant: #C81D25;
+  --color-cabinet-burgundy: #5C1D24;
+}
+
+*, body, html {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+  font-weight:400;
+}
+h1,h2,h3{
+  font-family: 'Trebuchet MS', 'Lucida Sans Unicode', 'Lucida Grande', 'Lucida Sans', Arial, sans-serif;
+}
+button{
+  font-family: 'Gill Sans', 'Gill Sans MT', Calibri, 'Trebuchet MS', sans-serif;
+}
+
