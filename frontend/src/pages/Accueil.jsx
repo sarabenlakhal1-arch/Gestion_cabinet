@@ -5,11 +5,10 @@ import {
   FileText, 
   CreditCard, 
   TrendingUp, 
-  Clock, 
   ArrowRight,
-  ShieldCheck,
-  Activity
+  ShieldCheck
 } from 'lucide-react';
+import { API_URL } from '../api.js';
 
 function Accueil({ setCurrentPage }) {
   const [stats, setStats] = useState({
@@ -23,8 +22,8 @@ function Accueil({ setCurrentPage }) {
     const fetchStats = async () => {
       try {
         const [resPatients, resRdv] = await Promise.all([
-          fetch('http://localhost:8081/api/patients'),
-          fetch('http://localhost:8081/api/rendez-vous')
+          fetch(`${API_URL}/api/patients`),
+          fetch(`${API_URL}/api/rendez-vous`)
         ]);
         
         const patientsData = resPatients.ok ? await resPatients.json() : [];

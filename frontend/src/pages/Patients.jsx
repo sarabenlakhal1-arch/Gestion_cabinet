@@ -6,6 +6,7 @@ import {
   Trash2, 
   X 
 } from 'lucide-react';
+import { API_URL } from '../api.js';
 
 function Patients() {
   const [patients, setPatients] = useState([]);
@@ -36,12 +37,13 @@ function Patients() {
   // Récupération de la liste des patients depuis le backend Spring Boot
   const fetchPatients = async () => {
     try {
-      const response = await fetch('http://localhost:8081/api/patients');
+      const response = await fetch(`${API_URL}/api/patients`);
       if (!response.ok) throw new Error('Erreur réseau');
       const data = await response.json();
       setPatients(data);
     } catch (error) {
       console.error('Erreur de chargement des patients :', error);
+      setErrorMessage("Impossible de contacter le serveur Spring Boot. Vérifiez qu'il est bien démarré.");
     } finally {
       setLoading(false);
     }
@@ -53,12 +55,12 @@ function Patients() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData({ ...formData, [name]: value });
-    if (errors[name]) setErrors({ ...errors, [name]: '' });
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    if (errors[name]) setErrors((prev) => ({ ...prev, [name]: '' }));
   };
 
   const validateForm = () => {
-    let newErrors = {};
+    const newErrors = {};
     if (!formData.nom.trim()) newErrors.nom = "Le nom est obligatoire.";
     else if (!regexNomPrenom.test(formData.nom)) newErrors.nom = "Lettres uniquement.";
 
@@ -80,7 +82,7 @@ function Patients() {
   };
 
   const handleSubmit = async (e) => {
-    e.preventDefault(); // Empêche le rechargement brutal de la page
+    e.preventDefault();
     if (!validateForm()) return;
 
     setSuccessMessage('');
@@ -88,23 +90,31 @@ function Patients() {
 
     const isEditing = editingId !== null;
     const url = isEditing
-      ? `http://localhost:8081/api/patients/${editingId}`
-      : 'http://localhost:8081/api/patients';
+      ? `${API_URL}/api/patients/${editingId}`
+      : `${API_URL}/api/patients`;
     const method = isEditing ? 'PUT' : 'POST';
+
+    const payload = {
+      nom: formData.nom.trim(),
+      prenom: formData.prenom.trim(),
+      cin: formData.cin.trim(),
+      telephone: formData.telephone.trim(),
+      adresse: formData.adresse.trim()
+    };
 
     try {
       const response = await fetch(url, {
-        method: method,
+        method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
+        body: JSON.stringify(payload)
       });
 
       if (response.ok) {
-        setSuccessMessage(isEditing ? "Patient mis à jour avec succès !" : "Patient enregistré avec succès !");
+        setSuccessMessage(
+          isEditing ? "Patient mis à jour avec succès !" : "Patient enregistré avec succès !"
+        );
         resetForm();
         fetchPatients();
-        
-        // Disparition automatique du message après 4 secondes
         setTimeout(() => setSuccessMessage(''), 4000);
       } else {
         const errText = await response.text();
@@ -128,6 +138,7 @@ function Patients() {
     setErrors({});
     setSuccessMessage('');
     setErrorMessage('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const resetForm = () => {
@@ -137,54 +148,56 @@ function Patients() {
   };
 
   const handleDelete = async (id) => {
-    if (window.confirm("Êtes-vous sûr de vouloir supprimer ce patient ?")) {
-      try {
-        const response = await fetch(`http://localhost:8081/api/patients/${id}`, {
-          method: 'DELETE',
-        });
-        if (response.ok) {
-          setSuccessMessage("Patient supprimé avec succès.");
-          fetchPatients();
-          setTimeout(() => setSuccessMessage(''), 4000);
-        } else {
-          setErrorMessage("Erreur lors de la suppression du patient.");
-        }
-      } catch (error) {
-        console.error("Erreur de suppression :", error);
-        setErrorMessage("Erreur réseau lors de la suppression.");
+    if (!window.confirm("Êtes-vous sûr de vouloir supprimer ce patient ?")) return;
+
+    try {
+      const response = await fetch(`${API_URL}/api/patients/${id}`, {
+        method: 'DELETE',
+      });
+      if (response.ok || response.status === 204) {
+        setSuccessMessage("Patient supprimé avec succès.");
+        fetchPatients();
+        setTimeout(() => setSuccessMessage(''), 4000);
+      } else {
+        setErrorMessage("Erreur lors de la suppression du patient.");
       }
+    } catch (error) {
+      console.error("Erreur de suppression :", error);
+      setErrorMessage("Erreur réseau lors de la suppression.");
     }
   };
 
   const filteredPatients = patients.filter((patient) => {
     const term = searchTerm.toLowerCase();
     return (
-      patient.nom.toLowerCase().includes(term) ||
-      patient.prenom.toLowerCase().includes(term) ||
-      patient.cin.toLowerCase().includes(term)
+      (patient.nom || '').toLowerCase().includes(term) ||
+      (patient.prenom || '').toLowerCase().includes(term) ||
+      (patient.cin || '').toLowerCase().includes(term)
     );
   });
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 sm:space-y-8 w-full">
       {/* Formulaire stylisé */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 relative overflow-hidden">
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 relative overflow-hidden">
         <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-[#1E6091] to-[#C81D25]"></div>
         
-        <div className="flex justify-between items-center mb-6">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-6">
           <div>
             <h3 className="text-lg font-bold text-[#112B48]">
               {editingId ? "Modifier les informations du patient" : "Enregistrer un nouveau patient"}
             </h3>
-            <p className="text-xs text-slate-500">Remplissez les champs obligatoires marqués d'un astérisque (*).</p>
+            <p className="text-xs text-slate-500">
+              Remplissez les champs obligatoires marqués d'un astérisque (*).
+            </p>
           </div>
           {editingId && (
             <button
               type="button"
               onClick={resetForm}
-              className="flex items-center space-x-2 text-xs font-semibold px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition"
+              className="inline-flex items-center justify-center gap-2 text-xs font-semibold px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition self-start sm:self-auto"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4 shrink-0" />
               <span>Annuler</span>
             </button>
           )}
@@ -192,29 +205,33 @@ function Patients() {
 
         {/* Messages de feedback utilisateur */}
         {successMessage && (
-          <div className="mb-6 p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold rounded-xl flex items-center space-x-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <div className="mb-6 p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold rounded-xl flex items-center gap-2.5">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
             <span>{successMessage}</span>
           </div>
         )}
 
         {errorMessage && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-800 text-sm font-semibold rounded-xl flex items-center space-x-2">
-            <span className="w-2 h-2 rounded-full bg-red-500"></span>
+          <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-800 text-sm font-semibold rounded-xl flex items-center gap-2.5">
+            <span className="w-2 h-2 rounded-full bg-red-500 shrink-0"></span>
             <span>{errorMessage}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">Nom *</label>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+              Nom *
+            </label>
             <input
               type="text"
               name="nom"
               value={formData.nom}
               onChange={handleChange}
               className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl focus:outline-none focus:ring-2 text-sm transition ${
-                errors.nom ? 'border-red-500 focus:ring-red-200' : 'border-slate-300 focus:border-[#1E6091] focus:ring-blue-100'
+                errors.nom
+                  ? 'border-red-500 focus:ring-red-200'
+                  : 'border-slate-300 focus:border-[#1E6091] focus:ring-blue-100'
               }`}
               placeholder="Ex: Alami"
             />
@@ -222,14 +239,18 @@ function Patients() {
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">Prénom *</label>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+              Prénom *
+            </label>
             <input
               type="text"
               name="prenom"
               value={formData.prenom}
               onChange={handleChange}
               className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl focus:outline-none focus:ring-2 text-sm transition ${
-                errors.prenom ? 'border-red-500 focus:ring-red-200' : 'border-slate-300 focus:border-[#1E6091] focus:ring-blue-100'
+                errors.prenom
+                  ? 'border-red-500 focus:ring-red-200'
+                  : 'border-slate-300 focus:border-[#1E6091] focus:ring-blue-100'
               }`}
               placeholder="Ex: Mohammed"
             />
@@ -237,14 +258,18 @@ function Patients() {
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">CIN *</label>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+              CIN *
+            </label>
             <input
               type="text"
               name="cin"
               value={formData.cin}
               onChange={handleChange}
               className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl focus:outline-none focus:ring-2 text-sm transition ${
-                errors.cin ? 'border-red-500 focus:ring-red-200' : 'border-slate-300 focus:border-[#1E6091] focus:ring-blue-100'
+                errors.cin
+                  ? 'border-red-500 focus:ring-red-200'
+                  : 'border-slate-300 focus:border-[#1E6091] focus:ring-blue-100'
               }`}
               placeholder="Ex: AB12345"
             />
@@ -252,29 +277,39 @@ function Patients() {
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">Téléphone</label>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+              Téléphone
+            </label>
             <input
               type="text"
               name="telephone"
               value={formData.telephone}
               onChange={handleChange}
               className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl focus:outline-none focus:ring-2 text-sm transition ${
-                errors.telephone ? 'border-red-500 focus:ring-red-200' : 'border-slate-300 focus:border-[#1E6091] focus:ring-blue-100'
+                errors.telephone
+                  ? 'border-red-500 focus:ring-red-200'
+                  : 'border-slate-300 focus:border-[#1E6091] focus:ring-blue-100'
               }`}
               placeholder="Ex: 0600000000"
             />
-            {errors.telephone && <p className="text-red-500 text-xs mt-1 font-medium">{errors.telephone}</p>}
+            {errors.telephone && (
+              <p className="text-red-500 text-xs mt-1 font-medium">{errors.telephone}</p>
+            )}
           </div>
 
           <div className="md:col-span-2">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">Adresse</label>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+              Adresse
+            </label>
             <input
               type="text"
               name="adresse"
               value={formData.adresse}
               onChange={handleChange}
               className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl focus:outline-none focus:ring-2 text-sm transition ${
-                errors.adresse ? 'border-red-500 focus:ring-red-200' : 'border-slate-300 focus:border-[#1E6091] focus:ring-blue-100'
+                errors.adresse
+                  ? 'border-red-500 focus:ring-red-200'
+                  : 'border-slate-300 focus:border-[#1E6091] focus:ring-blue-100'
               }`}
               placeholder="Ex: Boulevard Mohammed V, Casablanca"
             />
@@ -284,11 +319,13 @@ function Patients() {
           <div className="md:col-span-3 flex justify-end mt-2">
             <button
               type="submit"
-              className={`flex items-center space-x-2 px-6 py-3 text-white font-semibold rounded-xl shadow-lg transition duration-200 ${
-                editingId ? 'bg-[#5C1D24] hover:bg-opacity-90 shadow-red-900/20' : 'bg-[#C81D25] hover:bg-red-700 shadow-red-600/30'
+              className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 text-white font-semibold rounded-xl shadow-lg transition duration-200 whitespace-nowrap ${
+                editingId
+                  ? 'bg-[#5C1D24] hover:bg-opacity-90 shadow-red-900/20'
+                  : 'bg-[#C81D25] hover:bg-red-700 shadow-red-600/30'
               }`}
             >
-              <UserPlus className="w-5 h-5" />
+              <UserPlus className="w-5 h-5 shrink-0" />
               <span>{editingId ? "Enregistrer les modifications" : "Ajouter le patient"}</span>
             </button>
           </div>
@@ -296,7 +333,7 @@ function Patients() {
       </div>
 
       {/* Tableau et Recherche */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
           <div>
             <h3 className="text-lg font-bold text-[#112B48]">
@@ -324,46 +361,56 @@ function Patients() {
           <div className="text-center py-12 text-slate-400">Aucun patient trouvé.</div>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full min-w-[760px] text-left border-collapse">
               <thead>
                 <tr className="bg-[#112B48] text-white text-xs uppercase tracking-wider">
-                  <th className="px-6 py-4">ID</th>
-                  <th className="px-6 py-4">Nom & Prénom</th>
-                  <th className="px-6 py-4">CIN</th>
-                  <th className="px-6 py-4">Téléphone</th>
-                  <th className="px-6 py-4">Adresse</th>
-                  <th className="px-6 py-4 text-center">Actions</th>
+                  <th className="px-4 sm:px-6 py-4 whitespace-nowrap">ID</th>
+                  <th className="px-4 sm:px-6 py-4 whitespace-nowrap">Nom & Prénom</th>
+                  <th className="px-4 sm:px-6 py-4 whitespace-nowrap">CIN</th>
+                  <th className="px-4 sm:px-6 py-4 whitespace-nowrap">Téléphone</th>
+                  <th className="px-4 sm:px-6 py-4 whitespace-nowrap">Adresse</th>
+                  <th className="px-4 sm:px-6 py-4 text-center whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 text-sm">
                 {filteredPatients.map((patient) => (
-                  <tr key={patient.id} className="hover:bg-slate-50 transition">
-                    <td className="px-6 py-4 font-semibold text-slate-500">#{patient.id}</td>
-                    <td className="px-6 py-4 font-bold text-[#112B48]">
+                  <tr key={patient.id} className="hover:bg-slate-50 transition align-middle">
+                    <td className="px-4 sm:px-6 py-4 font-semibold text-slate-500 whitespace-nowrap">
+                      #{patient.id}
+                    </td>
+                    <td className="px-4 sm:px-6 py-4 font-bold text-[#112B48] whitespace-nowrap">
                       {patient.nom} {patient.prenom}
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-4 sm:px-6 py-4 whitespace-nowrap">
                       <span className="px-2.5 py-1 bg-slate-100 font-mono text-xs rounded-md text-slate-700 border border-slate-200">
                         {patient.cin}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-slate-600">{patient.telephone || '—'}</td>
-                    <td className="px-6 py-4 text-slate-600">{patient.adresse || '—'}</td>
-                    <td className="px-6 py-4 text-center space-x-2">
-                      <button
-                        onClick={() => handleEdit(patient)}
-                        className="inline-flex items-center space-x-1 px-3 py-1.5 bg-[#1E6091] hover:bg-[#112B48] text-white font-medium rounded-lg text-xs shadow transition"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                        <span>Modifier</span>
-                      </button>
-                      <button
-                        onClick={() => handleDelete(patient.id)}
-                        className="inline-flex items-center space-x-1 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-[#C81D25] font-semibold rounded-lg text-xs transition border border-red-200"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Supprimer</span>
-                      </button>
+                    <td className="px-4 sm:px-6 py-4 text-slate-600 whitespace-nowrap">
+                      {patient.telephone || '—'}
+                    </td>
+                    <td className="px-4 sm:px-6 py-4 text-slate-600 max-w-[240px] break-words">
+                      {patient.adresse || '—'}
+                    </td>
+                    <td className="px-4 sm:px-6 py-4">
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2 min-w-[180px]">
+                        <button
+                          type="button"
+                          onClick={() => handleEdit(patient)}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-[#1E6091] hover:bg-[#112B48] text-white font-medium rounded-lg text-xs shadow transition whitespace-nowrap"
+                        >
+                          <Edit3 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Modifier</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(patient.id)}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-red-50 hover:bg-red-100 text-[#C81D25] font-semibold rounded-lg text-xs transition border border-red-200 whitespace-nowrap"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Supprimer</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

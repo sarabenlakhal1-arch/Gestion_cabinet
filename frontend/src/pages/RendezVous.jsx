@@ -6,6 +6,7 @@ import {
   Trash2, 
   X 
 } from 'lucide-react';
+import { API_URL } from '../api.js';
 
 function RendezVous() {
   const [rendezVousList, setRendezVousList] = useState([]);
@@ -26,8 +27,8 @@ function RendezVous() {
   const fetchData = async () => {
     try {
       const [resRdv, resPatients] = await Promise.all([
-        fetch('http://localhost:8081/api/rendez-vous'),
-        fetch('http://localhost:8081/api/patients')
+        fetch(`${API_URL}/api/rendez-vous`),
+        fetch(`${API_URL}/api/patients`)
       ]);
       
       if (resRdv.ok) {
@@ -71,8 +72,8 @@ function RendezVous() {
 
     const isEditing = editingId !== null;
     const url = isEditing
-      ? `http://localhost:8081/api/rendez-vous/${editingId}`
-      : 'http://localhost:8081/api/rendez-vous';
+      ? `${API_URL}/api/rendez-vous/${editingId}`
+      : `${API_URL}/api/rendez-vous`;
     const method = isEditing ? 'PUT' : 'POST';
 
     const [dateRdv, heureRdv] = formData.dateRdv.split('T');
@@ -124,7 +125,7 @@ function RendezVous() {
   const handleDelete = async (id) => {
     if (window.confirm("Êtes-vous sûr de vouloir supprimer ce rendez-vous ?")) {
       try {
-        const response = await fetch(`http://localhost:8081/api/rendez-vous/${id}`, {
+        const response = await fetch(`${API_URL}/api/rendez-vous/${id}`, {
           method: 'DELETE',
         });
         if (response.ok) fetchData();

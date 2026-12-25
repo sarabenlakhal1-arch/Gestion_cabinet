@@ -1,2 +1,3 @@
   copier cette commande
-  & 'C:\Program Files\Microsoft\jdk-17.0.17.10-hotspot\bin\java.exe' '@C:\Users\PC\AppData\Local\Temp\cp_8ki0drxvb2bep0dspdlagbyib.argfile' 'com.cabinet.gestion_cabinet.GestionCabinetApplication'
+cd C:\Users\PC\OneDrive\Bureau\gestion-cabinet\gestion-cabinet
+.\mvnw.cmd clean spring-boot:run
